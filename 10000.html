@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>궤도 점프 Ultra</title>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="ultra.css" />
+    <style>
+      .bar {
+        position: fixed;
+        top: calc(env(safe-area-inset-top, 0px) + 10px);
+        right: 10px;
+        display: flex;
+        gap: 6px;
+      }
+      button {
+        font:
+          15px Jua,
+          sans-serif;
+        color: #fff3c4;
+        background: #1d1640;
+        border: 2px solid #6b5bb5;
+        border-radius: 20px;
+        padding: 6px 12px;
+        cursor: pointer;
+      }
+      button:hover,
+      button:focus-visible {
+        border-color: #3ee6c1;
+        color: #3ee6c1;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      dialog {
+        width: min(80vw, 300px);
+        border: 3px solid #6b5bb5;
+        border-radius: 24px;
+        background: #1d1640;
+        color: #fff3c4;
+        text-align: center;
+        font-family: Jua, sans-serif;
+        padding: 22px;
+      }
+      dialog::backdrop {
+        background: rgba(15, 11, 38, 0.75);
+      }
+      dialog h2 {
+        margin: 0 0 12px;
+        font-size: 26px;
+        color: #3ee6c1;
+      }
+      dialog p {
+        line-height: 1.6;
+        margin: 8px 0;
+      }
+      .list {
+        display: grid;
+        gap: 8px;
+        margin: 12px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="home" href="index.html">← 메인</a>
+    <nav class="bar">
+      <button id="pauseButton" aria-label="일시정지">⏸</button>
+      <button id="menuButton">메뉴</button>
+    </nav>
+    <canvas id="game" width="800" height="1200" aria-label="궤도 점프 Ultra 게임"></canvas>
+    <dialog id="panel">
+      <h2 id="panelTitle">메뉴</h2>
+      <div id="panelBody" class="list"></div>
+      <button id="closeButton">닫기</button>
+    </dialog>
+    <script src="ultra-fx.js"></script>
+    <script src="ultra-game.js"></script>
+    <script>
+      const themes = [
+        { name: '새벽 성운', glow: '#3b2b7a', accent: '#c59bff' },
+        { name: '산호 은하', glow: '#7a2b55', accent: '#ff5d8f' },
+        { name: '얼음 고리', glow: '#1f5a7a', accent: '#6ec6ff' },
+        { name: '황금 폭풍', glow: '#7a5a1f', accent: '#ffb454' },
+        { name: '초록 심연', glow: '#1f6f5a', accent: '#3ee6c1' },
+      ];
+      const planets = Array.from({ length: 4 }, (_, i) => ({
+        x: rand(20, W - 20),
+        y: i * 170,
+        r: rand(10, 30),
+        ring: i % 2 === 0,
+      }));
+      const theme = () => themes[Math.floor(gems / 5) % themes.length];
+      function nebula() {
+        for (let i = 0; i < 3; i++) {
+          const x = CX + Math.sin(clock * 0.3 + i * 2) * 140,
+            y = CY + Math.cos(clock * 0.22 + i * 3) * 220;
+          const paint = g.createRadialGradient(x, y, 0, x, y, 190);
+          paint.addColorStop(0, theme().glow);
+          paint.addColorStop(1, 'transparent');
+          g.globalAlpha = 0.45;
+          g.fillStyle = paint;
+          g.fillRect(0, 0, W, H);
+        }
+        g.globalAlpha = 1;
+      }
+      function drawPlanets(dt) {
+        planets.forEach((p) => {
+          p.y += p.r * 0.5 * dt;
+          if (p.y > H + 50) {
+            p.y = -50;
+            p.x = rand(20, W - 20);
+          }
+          g.globalAlpha = 0.35;
+          circle(p.x, p.y, p.r, theme().accent);
+          circle(p.x + p.r * 0.3, p.y - p.r * 0.2, p.r * 0.8, '#0f0b26');
+          if (p.ring) {
+            g.strokeStyle = theme().accent;
+            g.lineWidth = 2;
+            g.beginPath();
+            g.ellipse(p.x, p.y, p.r * 1.8, p.r * 0.45, -0.4, 0, TAU);
+            g.stroke();
+          }
+        });
+        g.globalAlpha = 1;
+      }
+      function polygon(sides, r, turn, color, alpha) {
+        g.globalAlpha = alpha;
+        g.strokeStyle = color;
+        g.lineWidth = 2;
+        g.beginPath();
+        for (let i = 0; i <= sides; i++) {
+          const [x, y] = spot(turn + (i / sides) * TAU, r);
+          if (i) g.lineTo(x, y);
+          else g.moveTo(x, y);
+        }
+        g.stroke();
+        g.globalAlpha = 1;
+      }
+      function equalizer(beat) {
+        g.strokeStyle = theme().accent;
+        g.lineWidth = 3;
+        g.globalAlpha = 0.55;
+        for (let i = 0; i < 48; i++) {
+          const a = (i / 48) * TAU,
+            size = 4 + Math.abs(Math.sin(clock * 5 + i * 0.7)) * (6 + combo * 3) + beat * 8;
+          g.beginPath();
+          g.moveTo(...spot(a, 165));
+          g.lineTo(...spot(a, 165 + size));
+          g.stroke();
+        }
+        g.globalAlpha = 1;
+      }
+      function aurora() {
+        for (let band = 0; band < 3; band++) {
+          g.strokeStyle = colors[(band + Math.floor(gems / 5)) % colors.length];
+          g.globalAlpha = 0.18;
+          g.lineWidth = 14 - band * 3;
+          g.beginPath();
+          for (let x = 0; x <= W; x += 20)
+            g.lineTo(x, 565 + band * 14 + Math.sin(x * 0.02 + clock * (2 + band)) * 16);
+          g.stroke();
+        }
+        g.globalAlpha = 1;
+      }
+      const notes = [220, 262, 330, 392, 330, 262, 294, 370, 440, 370, 294, 247];
+      let beatTimer = 0,
+        beatIndex = 0,
+        beat = 0,
+        fever = 0,
+        toast = null,
+        fireworksTimer = 0,
+        seconds = 0,
+        maxCombo = 0;
+      const goals = [
+        {
+          label: '첫 보석',
+          done: () => gems >= 1,
+        },
+        { label: '콤보 5 달성', done: () => combo >= 5 },
+        { label: '보석 10개', done: () => gems >= 10 },
+        { label: '중심핵 돌파', done: () => gems > 10 && beams === 0 },
+        { label: '30초 생존', done: () => seconds >= 30 },
+        { label: '100점 돌파', done: () => score >= 100 },
+      ];
+      let earned = new Set();
+      function music(dt) {
+        beat = Math.max(0, beat - dt * 5);
+        if (state !== 'play' || (beatTimer -= dt) > 0) return;
+        beatTimer = Math.max(0.14, 0.28 - gems * 0.004);
+        beatIndex++;
+        beat = beatIndex % 2 ? 0.4 : 1;
+        sound(
+          notes[beatIndex % notes.length],
+          notes[beatIndex % notes.length],
+          0.12,
+          'triangle',
+          0.03,
+        );
+        if (beatIndex % 4 === 0) sound(110, 45, 0.14, 'sine', 0.12);
+        if (fever > 0)
+          sound(notes[(beatIndex * 5) % notes.length] * 4, 900, 0.08, 'square', 0.015);
+      }
+      function progress(dt) {
+        if (state !== 'play') return;
+        seconds += dt;
+        fever -= dt;
+        maxCombo = Math.max(maxCombo, combo);
+        goals.forEach((goal) => {
+          if (earned.has(goal.label) || !goal.done()) return;
+          earned.add(goal.label);
+          toast = { text: '업적: ' + goal.label, life: 2.5 };
+          sound(523, 1047, 0.35, 'triangle', 0.1);
+        });
+        if (fever > 0 && (fireworksTimer -= dt) <= 0) {
+          fireworksTimer = 0.3;
+          explode(rand(40, W - 40), rand(130, 500), colors[Math.floor(rand(0, 5))], 30);
+        }
+      }
+      const baseReset = reset,
+        baseCollect = collect,
+        baseWorld = drawWorld;
+      reset = function () {
+        baseReset();
+        seconds = maxCombo = fever = 0;
+        earned = new Set();
+        toast = null;
+        spikes = spikes.filter((s) => (s.a - angle) * dir > 2.4);
+      };
+      collect = function () {
+        const stage = theme().name;
+        baseCollect();
+        if (fever > 0) score += combo;
+        if (combo === 5 && fever <= 0) {
+          fever = 7;
+          say('피버 타임!', CX, 265, '#ffb454', 34);
+          shake = 10;
+          flash = 0.8;
+        }
+        if (theme().name !== stage) {
+          say(theme().name, CX, 455, theme().accent, 30);
+          explode(CX, CY, theme().accent, 90);
+        }
+      };
+      drawWorld = function () {
+        const dt = 1 / 60;
+        music(dt);
+        progress(dt);
+        nebula();
+        drawPlanets(dt);
+        aurora();
+        equalizer(beat);
+        for (let i = 0; i < 3; i++)
+          polygon(
+            3 + i + (Math.floor(gems / 5) % 4),
+            30 + i * 14 + beat * 5,
+            clock * (i % 2 ? -1 : 1),
+            theme().accent,
+            0.35,
+          );
+        if (fever > 0 && state === 'play') {
+          for (let i = 0; i < 12; i++)
+            polygon(2, 200, clock * 1.5 + (i / 12) * TAU, colors[i % 5], 0.3);
+          write(
+            '피버 ' + Math.ceil(fever) + '초  점수 2배',
+            CX,
+            130,
+            20,
+            colors[Math.floor(clock * 8) % 5],
+          );
+        }
+        baseWorld();
+        if (toast && (toast.life -= dt) > 0) {
+          g.globalAlpha = Math.min(1, toast.life);
+          write(toast.text, CX, 580, 20, '#ffb454');
+          g.globalAlpha = 1;
+        }
+        if (state === 'over')
+          write(
+            '최대 콤보 ' +
+              maxCombo +
+              ' / 생존 ' +
+              Math.floor(seconds) +
+              '초 / 업적 ' +
+              earned.size +
+              '개',
+            CX,
+            582,
+            16,
+            '#a99be0',
+          );
+      };
+      const skins = [
+        { id: 'cream', name: '크림 구슬', color: '#fff3c4', need: 0, points: 0 },
+        { id: 'mint', name: '민트 삼각', color: '#3ee6c1', need: 30, points: 3 },
+        { id: 'coral', name: '산호 사각', color: '#ff8fb3', need: 100, points: 4 },
+        { id: 'sky', name: '하늘 별', color: '#6ec6ff', need: 200, points: 5 },
+        { id: 'gold', name: '황금 왕관', color: '#ffd166', need: 400, points: 8 },
+      ];
+      const save = { skin: 'cream', sound: true, shake: true, games: 0, total: 0, top: 0 };
+      try {
+        Object.assign(save, JSON.parse(localStorage.getItem('orbit-dx') || '{}'));
+      } catch (error) {}
+      const keep = () => {
+        try {
+          localStorage.setItem('orbit-dx', JSON.stringify(save));
+        } catch (error) {}
+      };
+      const panel = document.getElementById('panel'),
+        panelTitle = document.getElementById('panelTitle');
+      const panelBody = document.getElementById('panelBody'),
+        pauseButton = document.getElementById('pauseButton');
+      let paused = false;
+      function setPause(value) {
+        paused = value;
+        pauseButton.textContent = paused ? '▶' : '⏸';
+      }
+      function line(text) {
+        const p = document.createElement('p');
+        p.textContent = text;
+        panelBody.append(p);
+      }
+      function button(label, action, locked = false) {
+        const b = document.createElement('button');
+        b.textContent = label;
+        b.disabled = locked;
+        b.onclick = action;
+        panelBody.append(b);
+      }
+      function open(title, build) {
+        panelTitle.textContent = title;
+        panelBody.replaceChildren();
+        build();
+        if (!panel.open) panel.showModal();
+      }
+      function mainMenu() {
+        open('메뉴', () => {
+          button('스킨 고르기', skinMenu);
+          button('내 기록', recordMenu);
+          button('설정', optionMenu);
+          button('하는 법', helpMenu);
+        });
+      }
+      function skinMenu() {
+        open('스킨', () => {
+          skins.forEach((s) => {
+            const locked = save.total < s.need,
+              mark = save.skin === s.id ? '✓ ' : '';
+            button(
+              mark + s.name + (locked ? ' (보석 ' + s.need + '개)' : ''),
+              () => {
+                save.skin = s.id;
+                keep();
+                skinMenu();
+              },
+              locked,
+            );
+          });
+          line('지금까지 모은 보석: ' + save.total + '개');
+          button('← 뒤로', mainMenu);
+        });
+      }
+      function recordMenu() {
+        open('내 기록', () => {
+          line('최고 점수: ' + best);
+          line('플레이 횟수: ' + save.games + '판');
+          line('누적 보석: ' + save.total + '개');
+          line('한 판 최다 보석: ' + save.top + '개');
+          line(
+            '판당 평균 보석: ' +
+              (save.games ? (save.total / save.games).toFixed(1) : 0) +
+              '개',
+          );
+          button('← 뒤로', mainMenu);
+        });
+      }
+      function optionMenu() {
+        open('설정', () => {
+          button('소리: ' + (save.sound ? '켜짐' : '꺼짐'), () => {
+            save.sound = !save.sound;
+            keep();
+            optionMenu();
+          });
+          button('화면 흔들림: ' + (save.shake ? '켜짐' : '꺼짐'), () => {
+            save.shake = !save.shake;
+            keep();
+            optionMenu();
+          });
+          button('← 뒤로', mainMenu);
+        });
+      }
+      function helpMenu() {
+        open('하는 법', () => {
+          line('화면 탭이나 스페이스로 안팎 궤도를 바꿔.');
+          line('분홍 가시는 피하고 민트 보석을 먹어.');
+          line('한 바퀴 안에 먹으면 콤보가 쌓이고, 콤보 5는 피버!');
+          line('보석 10개마다 빔이 나오니 반대 궤도로 피해.');
+          line('P 키로 일시정지할 수 있어.');
+          button('← 뒤로', mainMenu);
+        });
+      }
+      document.getElementById('menuButton').onclick = (event) => {
+        event.target.blur();
+        if (state === 'play') setPause(true);
+        mainMenu();
+      };
+      document.getElementById('closeButton').onclick = () => panel.close();
+      pauseButton.onclick = () => {
+        pauseButton.blur();
+        if (state === 'play') setPause(!paused);
+      };
+      panel.addEventListener('keydown', (event) => event.stopPropagation());
+      addEventListener('keydown', (event) => {
+        if (event.code === 'KeyP' && state === 'play') setPause(!paused);
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && state === 'play') setPause(true);
+      });
+      canvas.addEventListener('pointerdown', () => {
+        if (paused) setPause(false);
+      });
+      const oldSound = sound,
+        oldUpdate = update,
+        oldMusic = music,
+        oldProgress = progress,
+        oldHit = hit,
+        oldDraw = drawWorld;
+      sound = function (...args) {
+        if (save.sound) oldSound(...args);
+      };
+      update = function (dt) {
+        if (!paused) oldUpdate(dt);
+      };
+      music = function (dt) {
+        if (!paused) oldMusic(dt);
+      };
+      progress = function (dt) {
+        if (!paused) oldProgress(dt);
+      };
+      hit = function () {
+        const before = state;
+        oldHit();
+        if (before === 'play' && state === 'over') {
+          save.games++;
+          save.total += gems;
+          save.top = Math.max(save.top, gems);
+          keep();
+        }
+      };
+      function drawSkin() {
+        const skin = skins.find((s) => s.id === save.skin) || skins[0];
+        if (state === 'over') return;
+        const [x, y] = spot(angle, radius);
+        if (!skin.points) {
+          circle(x, y, 11, skin.color);
+          return;
+        }
+        g.fillStyle = skin.color;
+        g.beginPath();
+        const corners = skin.points > 4 ? skin.points * 2 : skin.points;
+        for (let i = 0; i < corners; i++) {
+          const size = skin.points > 4 && i % 2 ? 7 : 15,
+            a = clock * 3 + (i / corners) * TAU;
+          g.lineTo(x + Math.cos(a) * size, y + Math.sin(a) * size);
+        }
+        g.closePath();
+        g.fill();
+      }
+      drawWorld = function () {
+        if (!save.shake) shake = 0;
+        oldDraw();
+        drawSkin();
+        if (paused) {
+          g.fillStyle = 'rgba(15, 11, 38, 0.6)';
+          g.fillRect(0, 0, W, H);
+          write('일시정지', CX, 230, 40, '#3ee6c1');
+          write('화면을 누르면 계속', CX, 265, 20, '#fff3c4');
+        }
+      };
+    </script>
+    <script src="ultra-extra.js"></script>
+    <script src="ultra-boss.js"></script>
+    <script src="ultra-items.js"></script>
+    <script src="ultra-stages-1.js"></script>
+    <script src="ultra-stages-2.js"></script>
+    <script src="ultra-stages-3.js"></script>
+    <script src="ultra-engine.js"></script>
+  </body>
+</html>
