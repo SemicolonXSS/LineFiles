@@ -2,15 +2,9 @@
 <html lang="ko">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>궤도 점프 DX</title>
-    <link
-      href="https://fonts.googleapis.com/css2?family=Jua&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="big.css" />
     <style>
       .bar {
@@ -150,8 +144,7 @@
         g.globalAlpha = 0.55;
         for (let i = 0; i < 48; i++) {
           const a = (i / 48) * TAU,
-            size =
-              4 + Math.abs(Math.sin(clock * 5 + i * 0.7)) * (6 + combo * 3) + beat * 8;
+            size = 4 + Math.abs(Math.sin(clock * 5 + i * 0.7)) * (6 + combo * 3) + beat * 8;
           g.beginPath();
           g.moveTo(...spot(a, 165));
           g.lineTo(...spot(a, 165 + size));
@@ -305,14 +298,7 @@
         { id: 'sky', name: '하늘 별', color: '#6ec6ff', need: 200, points: 5 },
         { id: 'gold', name: '황금 왕관', color: '#ffd166', need: 400, points: 8 },
       ];
-      const save = {
-        skin: 'cream',
-        sound: true,
-        shake: true,
-        games: 0,
-        total: 0,
-        top: 0,
-      };
+      const save = { skin: 'cream', sound: true, shake: true, games: 0, total: 0, top: 0 };
       try {
         Object.assign(save, JSON.parse(localStorage.getItem('orbit-dx') || '{}'));
       } catch (error) {}
@@ -494,5 +480,7 @@
       };
     </script>
     <script src="big-extra.js"></script>
+    <script src="big-boss.js"></script>
+    <script src="big-items.js"></script>
   </body>
 </html>
