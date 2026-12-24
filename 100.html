@@ -1,0 +1,100 @@
+<!doctype html> <html lang="ko"> <head> <meta charset="utf-8"> <title>궤도 점프</title>
+<meta name="claude:search" content="한 버튼으로 하는 아케이드 게임. 두 궤도를 오가며 가시를 피하고 보석을 먹는다.
+남색 배경의 원형 궤도 게임."> <meta name="viewport" content="width=device-width, initial-scale=1,
+viewport-fit=cover"> <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap"
+rel="stylesheet"> <style> :root { box-sizing: border-box; padding-top: env(safe-area-inset-top,
+0px); padding-bottom: env(safe-area-inset-bottom, 0px); } html, body { height: 100%;
+margin: 0; } body { display: flex; align-items: center; justify-content: center;
+background: #1d1640; touch-action: none; user-select: none; } canvas { width: 100%;
+height: 100%; object-fit: contain; } a.home { position: fixed; top: calc(env(safe-area-inset-top,
+0px) + 12px); left: 12px; padding: 8px 14px; border: 2px solid #4b3f86; border-radius:
+20px; color: #fff3c4; font: 16px Jua, sans-serif; text-decoration: none; } </style>
+</head> <body> <a class="home" href="index.html" onpointerdown="event.stopPropagation()"
+onkeydown="event.stopPropagation()">← 메인</a><canvas id="c" width="800" height="1200"
+aria-label="궤도 점프 게임"></canvas> <script> const cv = document.getElementById('c')
+, g = cv.getContext('2d'); const TAU = Math.PI * 2, CX = 200, CY = 320, RING = [
+90, 145]; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let
+state = 'ready', a, r, lane, dir, score, got, combo, run, gem, spikes, bits = []
+, trail = [], shake = 0, dead = 0, best = 0, ac, last = 0; try { best = +localStorage
+.getItem('orbit-best') || 0; } catch (e) {} g.scale(2, 2); const stars = Array.from
+({ length: 90 }, () => ({ x: Math.random() * 400, y: Math.random() * 600, z: Math
+.random() * 1.8 + 0.4 })); let waves = [], pops = [], flash = 0, clock = 0; function
+wave(color) { const [x, y] = pos(a, r); waves.push({ x, y, R: 10, life: 1, color
+}); } function pop(label, color) { const [x, y] = pos(a, r); pops.push({ x, y, label
+, color, life: 1 }); } function sky(dt) { clock += dt; flash = Math.max(0, flash
+- dt * 3); stars.forEach(p => { p.y = (p.y + p.z * (state === 'play' ? 30 + got *
+4 : 12) * dt) % 600; }); waves.forEach(w => { w.R += 260 * dt; w.life -= dt * 1.8
+; }); waves = waves.filter(w => w.life > 0); pops.forEach(p => { p.y -= 55 * dt;
+p.life -= dt * 1.2; }); pops = pops.filter(p => p.life > 0); } function backdrop
+() { stars.forEach(p => { g.globalAlpha = 0.35 + 0.3 * Math.sin(clock * 3 + p.x)
+; dot(p.x, p.y, p.z, '#a99be0'); }); g.globalAlpha = 0.12 + 0.05 * Math.sin(clock
+* 4); for (let i = 4; i > 0; i--) dot(CX, CY, 18 * i + combo * 3, combo > 2 ? '#3ee6c1'
+: '#4b3f86'); g.globalAlpha = 1; } let meteors = [], fireworks = [], banner = { label
+: '', life: 0 }; const palette = ['#3ee6c1', '#ff5d8f', '#fff3c4', '#a99be0', '#ffb454'
+, '#6ec6ff']; function meteor() { meteors.push({ x: Math.random() * 400, y: -20,
+vx: -90 - Math.random() * 80, vy: 260, life: 1.4 }); } function firework(x, y) {
+for (let i = 0; i < 36; i++) { const angle = i / 36 * TAU, speed = 80 + (i % 3) *
+45, color = palette[i % palette.length]; fireworks.push({ x, y, vx: Math.cos(angle
+) * speed, vy: Math.sin(angle) * speed, life: 1, color }); } } function celebrate
+() { banner = { label: got + '개 돌파!', life: 1.5 }; firework(80, 180); firework(320
+, 200); firework(200, 500); [523, 659, 784, 1047].forEach((note, i) => setTimeout
+(() => beep(note, 0.18), i * 90)); } function show(dt) { if (Math.random() < dt *
+(0.4 + got * 0.08)) meteor(); meteors.forEach(m => { m.x += m.vx * dt; m.y += m.
+vy * dt; m.life -= dt; }); meteors = meteors.filter(m => m.life > 0); fireworks.
+forEach(f => { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 90 * dt; f.life -= dt
+* 0.8; }); fireworks = fireworks.filter(f => f.life > 0); banner.life -= dt; meteors
+.forEach(m => { g.globalAlpha = Math.min(1, m.life); g.strokeStyle = '#6ec6ff'; g
+.lineWidth = 2; g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(m.x - m.vx * 0.12, m
+.y - m.vy * 0.12); g.stroke(); }); fireworks.forEach(f => { g.globalAlpha = Math
+.max(0, f.life); dot(f.x, f.y, 3, f.color); }); g.globalAlpha = Math.max(0, Math
+.min(1, banner.life)); text(banner.label, 180, 34, '#ffb454'); g.globalAlpha = 1
+; } function sparkle() { g.lineWidth = 4; waves.forEach(w => { g.globalAlpha = w
+.life; g.strokeStyle = w.color; g.beginPath(); g.arc(w.x, w.y, w.R, 0, TAU); g.stroke
+(); }); pops.forEach(p => { g.globalAlpha = p.life; g.fillStyle = p.color; g.font
+= '26px Jua, sans-serif'; g.fillText(p.label, p.x, p.y); }); g.globalAlpha = flash
+* 0.4; g.fillStyle = '#fff3c4'; g.fillRect(0, 0, 400, 600); g.globalAlpha = 1; }
+function beep(freq, len = 0.09, type = 'triangle') { if (!ac) return; const o = ac
+.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.value = freq
+; v.gain.setValueAtTime(0.12, ac.currentTime); v.gain.exponentialRampToValueAtTime
+(0.001, ac.currentTime + len); o.connect(v).connect(ac.destination); o.start(); o
+.stop(ac.currentTime + len); } function spawn() { const n = Math.min(1 + Math.floor
+(got / 2), 5), end = TAU - 0.6, span = end - 1.8; gem = { t: a + dir * end, lane: Math.random()
+* 2 | 0 }; spikes = Array.from({ length: n }, (_, i) => ({ t: a + dir * (1.1 + (i + Math.random() *
+0.2) * span / n), lane: Math.random() * 2 | 0, s: 0 })); run = 0; } function reset() { a = -TAU / 4;
+lane = 1; r = RING[1]; dir = 1; score = got = combo = 0; bits = []; trail = []; spawn(); } function
+tap() { try { ac = ac || new AudioContext(); ac.resume(); } catch (e) {} if (state === 'play'
+) { lane ^= 1; beep(lane ? 330 : 260, 0.05); } else if (performance.now() - dead > 500) { reset()
+; state = 'play'; } } addEventListener('pointerdown', tap); addEventListener('keydown', e => { if (e
+.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) tap(); } }); const pos
+= (t, R) => [CX + Math.cos(t) * R, CY + Math.sin(t) * R]; const near = (t, l) => Math.abs(Math.atan2
+(Math.sin(a - t), Math.cos(a - t))) * r < 17 && Math.abs(r - RING[l]) < 19; function burst(color
+, n) { const [x, y] = pos(a, r); for (let i = 0; i < n; i++) bits.push({ x, y, vx: (Math.random() -
+.5) * 320, vy: (Math.random() - .5) * 320, life: 1, color }); } function update(dt) { sky(dt); bits
+.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * 1.6; }); bits = bits.filter(p =>
+p.life > 0); shake = Math.max(0, shake - dt * 40); if (state !== 'play') return; const step = Math
+.min(2 + got * 0.09, 4.2) * dt; a += dir * step; run += step; r += (RING[lane] - r) * Math.min(1, dt
+* 22); trail.push(pos(a, r)); if (trail.length > 14) trail.shift(); spikes.forEach(s => s.s = Math.
+min(1, s.s + dt * 5)); if (spikes.some(s => near(s.t, s.lane))) { state = 'over'; dead = performance
+.now(); shake = calm ? 0 : 14; burst('#ff5d8f', 90); wave('#ff5d8f'); flash = calm ? 0 : 1;
+beep(90, 0.4, 'sawtooth'); if (score > best) { best = score; try { localStorage.setItem('orbit-best'
+, best); } catch (e) {} } } else if (near(gem.t, gem.lane)) { combo = run < TAU ? Math.min(combo
++ 1, 5) : 1; score += combo; got++; dir *= -1; burst('#3ee6c1', 16 + combo * 8); wave('#3ee6c1'
+); pop('+' + combo, '#3ee6c1'); beep(440 + combo * 110, 0.15); spawn(); if (got % 5 === 0) celebrate
+(); } } function dot(x, y, R, color) { g.fillStyle = color; g.beginPath(); g.arc(x, y, R, 0,
+TAU); g.fill(); } function text(s, y, size, color = '#fff3c4') { g.fillStyle = color; g.font = size
++ 'px Jua, sans-serif'; g.textAlign = 'center'; g.fillText(s, 200, y); } function draw() { const
+dt = Math.min(clock - (draw.before || 0), 0.033); draw.before = clock; g.fillStyle = '#1d1640';
+g.fillRect(0, 0, 400, 600); g.save(); g.translate((Math.random() - .5) * shake, (Math.random() - .5)
+* shake); backdrop(); g.strokeStyle = '#4b3f86'; g.lineWidth = 3; RING.forEach(R => { g.beginPath();
+g.arc(CX, CY, R, 0, TAU); g.stroke(); }); dot(...pos(gem.t, RING[gem.lane]), 10, '#3ee6c1'); spikes
+.forEach(s => { const [x, y] = pos(s.t, RING[s.lane]); g.save(); g.translate(x, y); g.rotate(s.t +
+TAU / 8); g.fillStyle = '#ff5d8f'; g.fillRect(-10 * s.s, -10 * s.s, 20 * s.s, 20 * s.s); g.restore()
+; }); if (state === 'play') trail.forEach(([x, y], i) => { g.globalAlpha = i / 40; dot(x, y, 3 + i *
+0.5, '#fff3c4'); }); g.globalAlpha = 1; if (state !== 'over') dot(...pos(a, r), 11, '#fff3c4'); bits
+.forEach(p => { g.globalAlpha = p.life; dot(p.x, p.y, 4, p.color); }); g.globalAlpha = 1; sparkle
+(); show(dt); g.restore(); text(score, CY + 18, 52); text('궤도 점프', 70, 40); text('최고 ' + best,
+105, 18, '#a99be0'); if (state === 'play' && combo > 1) text('콤보 ×' + combo, 140, 22, '#3ee6c1'); if
+(state === 'ready') { text('탭 / 스페이스로 궤도 바꾸기', 515, 22); text('분홍은 피하고 민트는 먹기', 548, 18, '#a99be0'
+); } if (state === 'over') { text('쾅! ' + score + '점', 515, 32, '#ff5d8f'); text('탭해서 한 판 더'
+, 550, 20); } } function loop(t) { update(Math.min((t - last) / 1000, 0.033)); last = t; draw
+(); requestAnimationFrame(loop); } reset(); requestAnimationFrame(loop); </script></body> </html>
